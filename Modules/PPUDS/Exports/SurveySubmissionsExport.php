@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromGenerator;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Events\AfterSheet;
 use Modules\Core\Entities\User;
 use Modules\PPUDS\Entities\Company;
 use Modules\PPUDS\Entities\StudentCompany;
@@ -15,14 +17,25 @@ use Modules\PPUDS\Entities\Survey;
 use Modules\PPUDS\Entities\SurveyAnswer;
 use Modules\PPUDS\Entities\SurveyQuestion;
 use Modules\PPUDS\Enums\SurveyQuestionType;
+use Modules\PPUDS\Http\Controllers\SurveyAnswerFileController;
 use Modules\PPUDS\Settings\GeneralSettings;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Modules\PPUDS\Support\HandlesCompanySupervisorSurveyEvaluations;
 
-class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHeadings
+class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithEvents, WithHeadings
 {
     use HandlesCompanySupervisorSurveyEvaluations;
 
     protected Collection $questions;
+
+    /** أسئلة رفع الملف، ولكل منها عمود روابط في آخر الجدول. */
+    protected Collection $fileQuestions;
+
+    /** رقم صف الإكسيل الحالي (الصف 1 للعناوين). */
+    protected int $currentRow = 1;
+
+    /** @var list<array{cell: string, url: string}> روابط الملفات تُضاف للخلايا بعد كتابة الصفوف. */
+    protected array $fileLinks = [];
 
     /**
      * $majorId يأتي من فلتر التخصص في جدول التسليمات، فيخرج الملف مطابقاً
@@ -40,6 +53,10 @@ class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHead
         $this->questions = $this->survey->questions
             ->sortBy('sort_order')
             ->values();
+
+        $this->fileQuestions = $this->questions
+            ->filter(fn (SurveyQuestion $question): bool => (int) $question->type === SurveyQuestionType::FILE->value)
+            ->values();
     }
 
     public function headings(): array
@@ -51,8 +68,61 @@ class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHead
                 : [__('Submitted By'), __('Email'), __('Major')],
             $this->questions
                 ->map(fn (SurveyQuestion $question): string => $this->questionHeading($question))
+                ->all(),
+            $this->fileQuestions
+                ->map(fn (SurveyQuestion $question): string => $this->fileQuestions->count() === 1
+                    ? __('Files')
+                    : __('Files').' - '.$this->questionHeading($question))
                 ->all()
         );
+    }
+
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event): void {
+                $sheet = $event->sheet->getDelegate();
+
+                foreach ($this->fileLinks as $link) {
+                    $sheet->getCell($link['cell'])->getHyperlink()->setUrl($link['url']);
+                    $sheet->getStyle($link['cell'])->getFont()->setUnderline(true)->getColor()->setARGB('FF0563C1');
+                }
+            },
+        ];
+    }
+
+    /**
+     * خلايا أعمدة الملفات لصف واحد: اسم الملف كرابط يفتحه عبر المسار المحمي
+     * (يتطلب تسجيل الدخول بصلاحية عرض التسليمات)، أو سبب غيابه إن لم يصل للخادم.
+     */
+    protected function appendFileCells(array $row, Collection $answersByQuestion): array
+    {
+        foreach ($this->fileQuestions as $question) {
+            $answer = $answersByQuestion
+                ->get($question->id, collect())
+                ->first(fn (SurveyAnswer $answer): bool => filled($answer->text_answer));
+
+            $cell = Coordinate::stringFromColumnIndex(count($row) + 1).$this->currentRow;
+
+            if (! $answer) {
+                $row[] = '';
+
+                continue;
+            }
+
+            if (SurveyAnswerFileController::locate($answer->text_answer) === null) {
+                $row[] = SurveyAnswerFileController::isDevicePath($answer->text_answer)
+                    ? __('The file was not uploaded from the mobile app; ask the student to send it again.')
+                    : __('File not found on server');
+
+                continue;
+            }
+
+            $row[] = basename((string) $answer->text_answer);
+            $this->fileLinks[] = ['cell' => $cell, 'url' => route('surveys.answer-file', $answer)];
+        }
+
+        return $row;
     }
 
     public function generator(): Generator
@@ -201,6 +271,8 @@ class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHead
 
     protected function rowFor(User $user, Collection $answersByQuestion, ?StudentCompany $currentStudentCompany = null): array
     {
+        $this->currentRow++;
+
         $row = [
             ...$this->studentLeadingColumns($user, $currentStudentCompany),
             $this->submittedPerson($user),
@@ -212,11 +284,13 @@ class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHead
             $row[] = $this->answerText($question, $answersByQuestion->get($question->id, collect()));
         }
 
-        return $row;
+        return $this->appendFileCells($row, $answersByQuestion);
     }
 
     protected function rowForStudentCompany(StudentCompany $studentCompany, Collection $answersByQuestion): array
     {
+        $this->currentRow++;
+
         $firstAnswer = $answersByQuestion
             ->flatten(1)
             ->first();
@@ -234,7 +308,7 @@ class SurveySubmissionsExport implements FromGenerator, ShouldAutoSize, WithHead
             $row[] = $this->answerText($question, $answersByQuestion->get($question->id, collect()));
         }
 
-        return $row;
+        return $this->appendFileCells($row, $answersByQuestion);
     }
 
     /**

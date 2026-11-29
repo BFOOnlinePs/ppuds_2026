@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use Maatwebsite\Excel\Facades\Excel;
+use Modules\PPUDS\Exports\SurveySubmissionsExport;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\PPUDS\Entities\Survey;
@@ -449,6 +453,70 @@ class SurveyAnswerFileUploadTest extends TestCase
             'text_answer' => $value,
             'submitted_by' => User::query()->value('id'),
         ]);
+    }
+
+    // ───────────── Submissions export ─────────────
+
+    private function exportSheet(): Worksheet
+    {
+        Schema::create(config('ppuds.table_prefix').'student_profiles', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('major_id')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        $raw = Excel::raw(new SurveySubmissionsExport($this->survey->fresh()), \Maatwebsite\Excel\Excel::XLSX);
+        $path = tempnam(sys_get_temp_dir(), 'export').'.xlsx';
+        file_put_contents($path, $raw);
+
+        return IOFactory::load($path)->getActiveSheet();
+    }
+
+    public function test_export_puts_clickable_file_link_in_last_column(): void
+    {
+        Sanctum::actingAs($this->student());
+        $this->submit([
+            ['question_id' => $this->fileQuestion->id, 'file' => $this->pdf('Malak CV.pdf')],
+            ['question_id' => $this->textQuestion->id, 'value' => 'hello'],
+        ])->assertCreated();
+
+        $answer = SurveyAnswer::query()->where('survey_question_id', $this->fileQuestion->id)->sole();
+        $sheet = $this->exportSheet();
+        $lastColumn = $sheet->getHighestColumn();
+
+        $this->assertSame(__('Files'), $sheet->getCell($lastColumn.'1')->getValue());
+        $this->assertSame('Malak CV.pdf', $sheet->getCell($lastColumn.'2')->getValue());
+        $this->assertSame(route('surveys.answer-file', $answer), $sheet->getCell($lastColumn.'2')->getHyperlink()->getUrl());
+    }
+
+    public function test_export_explains_missing_file_without_a_link(): void
+    {
+        SurveyAnswer::query()->forceCreate([
+            'survey_id' => $this->survey->id,
+            'survey_question_id' => $this->fileQuestion->id,
+            'text_answer' => '/private/var/mobile/Containers/Data/Application/X/tmp/CV.pdf',
+            'submitted_by' => $this->student()->id,
+        ]);
+
+        $sheet = $this->exportSheet();
+        $cell = $sheet->getCell($sheet->getHighestColumn().'2');
+
+        $this->assertSame(__('The file was not uploaded from the mobile app; ask the student to send it again.'), $cell->getValue());
+        $this->assertSame('', (string) $cell->getHyperlink()->getUrl());
+    }
+
+    public function test_export_has_no_files_column_when_survey_has_no_file_question(): void
+    {
+        $this->fileQuestion->forceFill(['type' => SurveyQuestionType::TEXT->value])->saveQuietly();
+
+        Sanctum::actingAs($this->student());
+        $this->submit([['question_id' => $this->textQuestion->id, 'value' => 'hello']])->assertCreated();
+
+        $sheet = $this->exportSheet();
+
+        $this->assertNotSame(__('Files'), $sheet->getCell($sheet->getHighestColumn().'1')->getValue());
     }
 
     // ───────────── Web form ─────────────
