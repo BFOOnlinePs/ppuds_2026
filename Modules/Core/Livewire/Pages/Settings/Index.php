@@ -4,6 +4,8 @@ namespace Modules\Core\Livewire\Pages\Settings;
 
 use App\View\Components\AppLayout;
 use Carbon\Carbon;
+use Filament\Forms\Components\Actions;
+use Filament\Forms\Components\Actions\Action as FormAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Grid;
@@ -38,6 +40,7 @@ use Modules\PPUDS\Enums\ReportStatus;
 use Modules\PPUDS\Enums\SemesterType;
 use Modules\PPUDS\Enums\WorkLocationEnforcement;
 use Modules\PPUDS\Services\CompanyMembershipService;
+use Modules\PPUDS\Services\StudentCompanyCarryOverService;
 use Modules\PPUDS\Settings\AuthenticationSettings;
 use Modules\PPUDS\Settings\GeneralSettings as PPUDSGeneralSettings;
 use Modules\PPUDS\Settings\KeycloakSettings;
@@ -245,6 +248,16 @@ class Index extends Component implements HasForms
                                                 ->required(),
                                         ]),
                                     ]),
+
+                                // إسناد آخر شركة تدرب فيها الطالب لطلاب الفصل الحالي فقط
+                                Section::make(__('Previous Training Companies'))
+                                    ->description(__('Link every student registered in the current semester who has no training company yet to the last company they trained at.'))
+                                    ->icon('solar-buildings-2-bold-duotone')
+                                    ->schema([
+                                        Actions::make([
+                                            $this->carryOverCompaniesAction(),
+                                        ]),
+                                    ]),
                             ]),
 
                         Tabs\Tab::make(__('University Connection'))
@@ -448,6 +461,44 @@ class Index extends Component implements HasForms
                     ])->columnSpanFull(),
             ])
             ->statePath('data');
+    }
+
+    /**
+     * يعمل على الفصل والسنة المحفوظين في الإعدادات، لا على قيم النموذج غير المحفوظة.
+     */
+    protected function carryOverCompaniesAction(): FormAction
+    {
+        return FormAction::make('carryOverCompanies')
+            ->label(__('Fetch Previous Companies'))
+            ->icon('solar-refresh-bold-duotone')
+            ->color('primary')
+            ->visible(fn (): bool => (bool) auth()->user()?->can('Setting Update'))
+            ->requiresConfirmation()
+            ->modalHeading(__('Fetch Previous Companies'))
+            ->modalDescription(function (): string {
+                $settings = app(PPUDSGeneralSettings::class);
+                $stats = app(StudentCompanyCarryOverService::class)->preview();
+
+                return __('Current semester: :semester :year. Registered students: :registered, already linked: :already, will be linked: :linked, without a previous company: :without.', [
+                    'semester' => $settings->semester_type->getLabel(),
+                    'year' => $settings->year,
+                    'registered' => $stats['current_registrations'],
+                    'already' => $stats['already_linked'],
+                    'linked' => $stats['linked'],
+                    'without' => $stats['without_previous'],
+                ]);
+            })
+            ->modalSubmitActionLabel(__('Link'))
+            ->action(function (): void {
+                $this->authorize('Setting Update');
+
+                $stats = app(StudentCompanyCarryOverService::class)->carryOver(auth()->id());
+
+                LivewireAlert::title(__(':count students were linked to their previous companies', ['count' => $stats['linked']]))
+                    ->success()
+                    ->toast()
+                    ->show();
+            });
     }
 
     /** True while the workplace rule applies to anyone at all. */

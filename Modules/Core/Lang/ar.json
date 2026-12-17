@@ -518,5 +518,12 @@
     "Personal code: straight in": "رمز شخصي: دخول مباشر",
     "Company poster + code": "ملصق الشركة + رمز",
     "Someone with several roles follows the first exception that matches them.": "من لديه أكثر من دور يتبع أول استثناء ينطبق عليه.",
-    "{1} One user also has their own method, set on their user page — it comes before this table.|[2,*] :count users also have their own method, set on their user pages — it comes before this table.": "{1} يوجد مستخدم واحد له طريقة خاصة محددة في صفحته، وتتقدّم على هذا الجدول.|[2,*] يوجد :count مستخدمين لهم طريقة خاصة محددة في صفحاتهم، وتتقدّم على هذا الجدول."
+    "{1} One user also has their own method, set on their user page — it comes before this table.|[2,*] :count users also have their own method, set on their user pages — it comes before this table.": "{1} يوجد مستخدم واحد له طريقة خاصة محددة في صفحته، وتتقدّم على هذا الجدول.|[2,*] يوجد :count مستخدمين لهم طريقة خاصة محددة في صفحاتهم، وتتقدّم على هذا الجدول.",
+
+    "Previous Training Companies": "شركات التدريب السابقة",
+    "Link every student registered in the current semester who has no training company yet to the last company they trained at.": "يُسنَد كل طالب مسجّل في الفصل الحالي وليس له شركة تدريب بعدُ إلى آخر شركة تدرّب فيها.",
+    "Fetch Previous Companies": "جلب الشركات السابقة",
+    "Current semester: :semester :year. Registered students: :registered, already linked: :already, will be linked: :linked, without a previous company: :without.": "الفصل الحالي: :semester :year. المسجّلون: :registered، المرتبطون بشركة: :already، سيُسنَدون الآن: :linked، بلا شركة سابقة: :without.",
+    "Link": "إسناد",
+    ":count students were linked to their previous companies": "أُسنِد :count طالبًا إلى شركاتهم السابقة"
 }
