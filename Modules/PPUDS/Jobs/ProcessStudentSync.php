@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\PPUDS\Entities\Major;
+use Modules\PPUDS\Entities\StudentProfile;
 use Modules\PPUDS\Enums\StudentGender;
 use Modules\PPUDS\Services\PpuApiService;
 
@@ -41,15 +42,30 @@ class ProcessStudentSync implements ShouldQueue
             DB::transaction(function () use ($data, $studentId) {
                 $email = $studentId . '@ppu.edu.ps';
 
-                $user = User::firstOrNew(['email' => $email]);
+                // الرقم الجامعي هو هوية الطالب: قد يكون ملفه موجوداً على حساب بإيميل آخر
+                // (أُنشئ يدوياً أو بالدخول الموحد) أو محذوفاً حذفاً ناعماً، وفي الحالتين كان
+                // البحث بالإيميل وحده يُنشئ حساباً جديداً ثم يفشل على فهرس student_number الفريد.
+                $profile = StudentProfile::withTrashed()->where('student_number', $studentId)->first();
+                $user = $profile ? User::withTrashed()->find($profile->user_id) : null;
+
+                if ($user?->trashed()) {
+                    throw new \RuntimeException("حساب الطالب {$studentId} محذوف في النظام (المستخدم رقم {$user->id})، استرجعه من صفحة المستخدمين ثم أعد المزامنة.");
+                }
+
+                $user ??= User::firstOrNew(['email' => $email]);
 
                 $user->fill([
                     'name'      => $data['studentNameArabic'],
                     'name_en'   => $data['studentNameEnglish'],
-                    'email'     => $email,
                     'phone'     => $this->sanitizePhone($data['studentMobile'] ?? '00000000'),
                     'password'  => Hash::make($studentId),
-                ])->save();
+                ]);
+
+                if (! $user->exists) {
+                    $user->email = $email;
+                }
+
+                $user->save();
 
                 if (method_exists($user, 'assignRole')) {
                     $user->assignRole(UserRole::STUDENT->value);
@@ -65,17 +81,26 @@ class ProcessStudentSync implements ShouldQueue
 
                 $localMajor = Major::where('reference_code', $data['majorNo'])->first();
 
-                $user->studentProfile()->updateOrCreate(
-                    ['student_number' => $studentId],
-                    [
-                        'dob'             => isset($data['studentBirthDate']) ? substr($data['studentBirthDate'], 0, 10) : null,
-                        'gender'          => ($data['studentSex'] ?? 0) == 0 ? StudentGender::MALE->value : StudentGender::FEMALE->value,
-                        'tawjihi_gpa'     => $data['studentTawjihiGrade'],
-                        'enrollment_year' => $data['admissionYear'],
-                        'semester_level'  => $data['levelSem'],
-                        'major_id'        => $localMajor?->id,
-                    ]
-                );
+                $profileData = [
+                    'dob'             => isset($data['studentBirthDate']) ? substr($data['studentBirthDate'], 0, 10) : null,
+                    'gender'          => ($data['studentSex'] ?? 0) == 0 ? StudentGender::MALE->value : StudentGender::FEMALE->value,
+                    'tawjihi_gpa'     => $data['studentTawjihiGrade'],
+                    'enrollment_year' => $data['admissionYear'],
+                    'semester_level'  => $data['levelSem'],
+                    'major_id'        => $localMajor?->id,
+                ];
+
+                if (! $profile) {
+                    $user->studentProfile()->create($profileData + ['student_number' => $studentId]);
+
+                    return;
+                }
+
+                if ($profile->trashed()) {
+                    $profile->restore();
+                }
+
+                $profile->fill($profileData + ['user_id' => $user->id])->save();
             });
 
             $studentName = $data['studentNameArabic'] ?? $data['studentNameEnglish'] ?? $studentId;
