@@ -89,7 +89,9 @@ class ProcessStudentCourseSync implements ShouldQueue
             if (empty($courses)) {
                 $raw = $response->json();
                 Log::info("ProcessStudentCourseSync: Empty response for {$studentNumber}", ['response' => $raw]);
-                PpuApiService::logToTerminal("✗ استجابة API فارغة للطالب {$studentName} — أنظر إلى laravel log لرؤية الرد الخام", $this->initiatorId);
+                // ليس خطأ: الجامعة ترجع كل طلاب البرنامج، وبعضهم (طلاب السنة الأولى غالباً)
+                // لا مقرر تدريب عملي لهم في هذا الفصل.
+                PpuApiService::logToTerminal("– لا يوجد للطالب {$studentName} مقرر تدريب عملي مسجّل في الجامعة لهذا الفصل", $this->initiatorId);
                 return 0;
             }
 
