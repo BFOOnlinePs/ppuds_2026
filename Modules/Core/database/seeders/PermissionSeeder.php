@@ -17,7 +17,7 @@ class PermissionSeeder extends Seeder
     {
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
         // Role::query()->delete();
-        Permission::query()->delete();
+        // Permission::query()->delete();
 
         $permissions = [
             [
@@ -168,10 +168,16 @@ class PermissionSeeder extends Seeder
         ];
 
         foreach ($permissions as $perm) {
-            Permission::firstOrCreate(
+            $permission = Permission::firstOrCreate(
                 ['name' => $perm['name'], 'guard_name' => 'web'],
                 ['module_name' => $perm['module_name']]
             );
+
+            // صلاحية موجودة من قبل: لا نغيّر من يملكها
+            if (! $permission->wasRecentlyCreated) {
+                continue;
+            }
+
             $this->command->info("Permission created: {$perm['name']}");
 
             $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);

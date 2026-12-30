@@ -15,6 +15,11 @@ class DistrictSeeder extends Seeder
      */
     public function run(): void
     {
+        // الجدول فيه بيانات: لا نغيّر ما عُدّل أو حُذف من لوحة التحكم
+        if (District::query()->exists()) {
+            return;
+        }
+
         $districts = [
             // أحياء رام الله
             [

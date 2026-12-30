@@ -14,6 +14,11 @@ class GovernorateSeeder extends Seeder
      */
     public function run(): void
     {
+        // الجدول فيه بيانات: لا نغيّر ما عُدّل أو حُذف من لوحة التحكم
+        if (Governorate::query()->exists()) {
+            return;
+        }
+
         // البحث عن فلسطين
         $palestine = Country::where('code', 'PS')->first();
 

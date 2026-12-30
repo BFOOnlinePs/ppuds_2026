@@ -3,6 +3,7 @@
 namespace Modules\PPUDS\database\seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Modules\Core\Enums\UserRole;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -23,29 +24,37 @@ class RolePermissionSeeder extends Seeder
             ->pluck('name')
             ->all();
 
-        $this->syncRolePermissions(UserRole::SUPER_ADMIN->value, $allPermissions);
-        $this->syncRolePermissions(UserRole::ADMIN->value, $allPermissions);
+        $this->giveNewPermissions(UserRole::SUPER_ADMIN->value, $allPermissions);
+        $this->giveNewPermissions(UserRole::ADMIN->value, $allPermissions);
 
         foreach ($this->rolePermissions() as $role => $permissions) {
-            $this->syncRolePermissions($role, $permissions);
+            $this->giveNewPermissions($role, $permissions);
         }
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 
-    private function syncRolePermissions(string $roleName, array $permissions): void
+    /**
+     * دور موجود من قبل يأخذ الصلاحيات التي أُنشئت الآن فقط، فلا يضيع ما عُدّل من صفحة الأدوار.
+     * دور أُنشئ الآن يأخذ قائمته كاملة.
+     */
+    private function giveNewPermissions(string $roleName, array $permissions): void
     {
         $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
 
-        $existingPermissions = Permission::query()
+        $startedAt = Carbon::createFromTimestamp($_SERVER['REQUEST_TIME'], config('app.timezone'));
+        $isNewRole = $role->created_at?->gte($startedAt) ?? false;
+
+        $newPermissions = Permission::query()
             ->where('guard_name', 'web')
             ->whereIn('name', array_values(array_unique($permissions)))
+            ->when(! $isNewRole, fn ($query) => $query->where('created_at', '>=', $startedAt))
             ->pluck('name')
             ->all();
 
-        $role->syncPermissions($existingPermissions);
+        $role->givePermissionTo($newPermissions);
 
-        $this->command?->info("Role {$roleName} synced with " . count($existingPermissions) . ' permissions');
+        $this->command?->info("Role {$roleName} given " . count($newPermissions) . ' new permissions');
     }
 
     private function rolePermissions(): array

@@ -15,6 +15,11 @@ class CountrySeeder extends Seeder
      */
     public function run(): void
     {
+        // الجدول فيه بيانات: لا نغيّر ما عُدّل أو حُذف من لوحة التحكم
+        if (Country::query()->exists()) {
+            return;
+        }
+
         $arabCountries = [
             // بلاد الشام
             [

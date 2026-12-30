@@ -13,6 +13,11 @@ class CurrencySeeder extends Seeder
      */
     public function run(): void
     {
+        // الجدول فيه بيانات: لا نغيّر ما عُدّل أو حُذف من لوحة التحكم
+        if (Currency::query()->exists()) {
+            return;
+        }
+
         $currencies = [
             // العملات العربية
             [

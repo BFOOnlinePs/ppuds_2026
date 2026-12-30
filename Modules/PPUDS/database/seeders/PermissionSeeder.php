@@ -965,10 +965,16 @@ class PermissionSeeder extends Seeder
         ];
 
         foreach ($permissions as $perm) {
-            Permission::firstOrCreate(
+            $permission = Permission::firstOrCreate(
                 ['name' => $perm['name'], 'guard_name' => 'web'],
                 ['module_name' => $perm['module_name']]
             );
+
+            // صلاحية موجودة من قبل: لا نغيّر من يملكها
+            if (! $permission->wasRecentlyCreated) {
+                continue;
+            }
+
             $this->command->info("Permission created: {$perm['name']}");
 
             foreach ([UserRole::SUPER_ADMIN->value, UserRole::ADMIN->value] as $roleName) {

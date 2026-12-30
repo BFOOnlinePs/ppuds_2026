@@ -16,6 +16,11 @@ class CitySeeder extends Seeder
      */
     public function run(): void
     {
+        // الجدول فيه بيانات: لا نغيّر ما عُدّل أو حُذف من لوحة التحكم
+        if (City::query()->exists()) {
+            return;
+        }
+
         $cities = [
             // محافظة رام الله والبيرة
             [

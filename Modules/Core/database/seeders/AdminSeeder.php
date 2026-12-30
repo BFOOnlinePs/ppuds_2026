@@ -19,29 +19,28 @@ class AdminSeeder extends Seeder
     {
         Role::findOrCreate('Super Admin');
 
-        $user = User::updateOrCreate(
-            ['email' => 'admin@admin.com'],
-            [
+        // الحسابات الافتراضية للنظام الفارغ فقط، فلا تتغيّر كلمة مرور حساب موجود
+        if (User::withTrashed()->doesntExist()) {
+            $user = User::create([
+                'email' => 'admin@admin.com',
                 'name' => 'Mohamad Maraqa',
                 'password' => Hash::make('123456789'),
-            ]
-        );
+            ]);
 
-        $user->assignRole('Super Admin');
+            $user->assignRole('Super Admin');
 
-        $user->generateAvatar();
+            $user->generateAvatar();
 
-        $dstesting = User::updateOrCreate(
-            ['email' => 'dstesting@ppu.edu'],
-            [
+            $dstesting = User::create([
+                'email' => 'dstesting@ppu.edu',
                 'name' => 'DSTesting',
                 'password' => Hash::make('123456789'),
-            ]
-        );
+            ]);
 
-        $dstesting->assignRole('Super Admin');
+            $dstesting->assignRole('Super Admin');
 
-        $dstesting->generateAvatar();
+            $dstesting->generateAvatar();
+        }
 
         $roles = [
             'Student',                         // طالب
