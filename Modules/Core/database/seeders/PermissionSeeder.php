@@ -153,6 +153,18 @@ class PermissionSeeder extends Seeder
                 'guard_name' => 'web',
                 'module_name' => 'Media Library',
             ],
+
+            // TODO AI Assistant (MCP)
+            [
+                'name' => 'AI Assistant Connect',
+                'guard_name' => 'web',
+                'module_name' => 'AI Assistant Management',
+            ],
+            [
+                'name' => 'AI Assistant Write',
+                'guard_name' => 'web',
+                'module_name' => 'AI Assistant Management',
+            ],
         ];
 
         foreach ($permissions as $perm) {

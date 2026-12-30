@@ -45,6 +45,12 @@ return [
             'driver' => 'sanctum',
             'provider' => 'users',
         ],
+
+        // برامج الذكاء الاصطناعي (routes/ai.php) بعد دخول المستخدم وموافقته
+        'mcp' => [
+            'driver' => 'passport',
+            'provider' => 'users',
+        ],
     ],
 
     /*

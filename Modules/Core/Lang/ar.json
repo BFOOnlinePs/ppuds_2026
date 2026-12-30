@@ -525,5 +525,20 @@
     "Fetch Previous Companies": "جلب الشركات السابقة",
     "Current semester: :semester :year. Registered students: :registered, already linked: :already, will be linked: :linked, without a previous company: :without.": "الفصل الحالي: :semester :year. المسجّلون: :registered، المرتبطون بشركة: :already، سيُسنَدون الآن: :linked، بلا شركة سابقة: :without.",
     "Link": "إسناد",
-    ":count students were linked to their previous companies": "أُسنِد :count طالبًا إلى شركاتهم السابقة"
+    ":count students were linked to their previous companies": "أُسنِد :count طالبًا إلى شركاتهم السابقة",
+
+    "Connect :name to your account": "ربط :name بحسابك",
+    "You are signed in as :name": "أنت داخل بحساب :name",
+    ":name will only reach what your permissions allow in the system.": "لا يصل :name إلا إلى ما تسمح به صلاحياتك في النظام.",
+    "What can it do?": "ماذا يستطيع أن يفعل؟",
+    "Read only": "قراءة فقط",
+    "It answers questions and changes nothing.": "يجيب عن أسئلتك ولا يغيّر شيئاً.",
+    "Read and write": "قراءة وكتابة",
+    "It also adds, edits and deletes what your permissions allow, after showing you the change and asking you.": "يضيف ويعدّل ويحذف أيضاً ما تسمح به صلاحياتك، بعد أن يعرض عليك التغيير ويسألك.",
+    "Your account does not have permission to let AI programs make changes. Ask the administrator for it.": "حسابك لا يملك صلاحية السماح للذكاء الاصطناعي بالتعديل. اطلبها من مدير النظام.",
+    "Done by :program at the request of the employee": "نفّذه :program بطلب من المستخدم",
+    "You will return to: :host": "ستعود إلى: :host",
+    "Approve only if you started this connection yourself.": "لا توافق إلا إذا بدأت هذا الربط بنفسك.",
+    "Your account does not have permission to connect AI programs. Ask the administrator for it.": "حسابك لا يملك صلاحية ربط برامج الذكاء الاصطناعي. اطلبها من مدير النظام.",
+    "Approve connection": "الموافقة على الربط"
 }

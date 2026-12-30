@@ -333,6 +333,9 @@ class Index extends Component implements HasTable, HasForms
 
         return [
             'Addon' => 'الإضافات',
+            'AI Assistant' => 'المساعد الذكي',
+            'AI Assistant Connect' => 'ربط برامج الذكاء الاصطناعي (قراءة)',
+            'AI Assistant Write' => 'ربط برامج الذكاء الاصطناعي (كتابة)',
             'Alumni Announcement' => 'إعلانات الخريجين',
             'Alumni Report' => 'تقرير الخريجين',
             'Announcement' => 'الإعلانات',
